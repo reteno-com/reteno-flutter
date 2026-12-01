@@ -1417,6 +1417,7 @@ interface RetenoHostApi {
   fun initWith(accessKey: String, lifecycleTrackingOptions: NativeLifecycleTrackingOptions?, isPausedInAppMessages: Boolean, useCustomDeviceIdProvider: Boolean, customDeviceIdValue: String?, isDebug: Boolean, deviceTokenHandlingMode: NativeDeviceTokenHandlingMode, defaultNotificationChannelConfig: NativeDefaultNotificationChannelConfig?)
   fun setUserAttributes(externalUserId: String, user: NativeRetenoUser?)
   fun setAnonymousUserAttributes(anonymousUserAttributes: NativeAnonymousUserAttributes)
+  fun useDeviceLanguage()
   fun setPushToken(token: String)
   fun setNotificationGroupingRule(rule: NativeNotificationGroupingRule?)
   fun logEvent(event: NativeCustomEvent)
@@ -1505,6 +1506,22 @@ interface RetenoHostApi {
             val anonymousUserAttributesArg = args[0] as NativeAnonymousUserAttributes
             val wrapped: List<Any?> = try {
               api.setAnonymousUserAttributes(anonymousUserAttributesArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              RetenoHostApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.reteno_plugin.RetenoHostApi.useDeviceLanguage$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.useDeviceLanguage()
               listOf(null)
             } catch (exception: Throwable) {
               RetenoHostApiPigeonUtils.wrapError(exception)

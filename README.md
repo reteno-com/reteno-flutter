@@ -75,39 +75,46 @@ Minimum iOS deployment target is `15.0` (required by Reteno iOS SDK `2.7.7`). Se
 
 The plugin owns `UNUserNotificationCenter.current().delegate`. It installs a
 coordinator that handles Reteno notifications and forwards every callback to
-the delegate that was already installed, so application and FlutterFire
-handling keeps working.
+the previous delegate, so application and FlutterFire handling keeps working.
+When another delegate replaces it (FlutterFire does this at launch), the plugin
+takes the delegate back at launch completion, on `initialize()` and on every
+foreground, and keeps the replacing delegate downstream.
 
-The application does not need to assign that delegate at all. If it must (for
-another SDK), assign it **before** `GeneratedPluginRegistrant.register(with:)`:
+The application does not need to assign that delegate. If another SDK requires
+it, assign it **after** `GeneratedPluginRegistrant.register(with:)`:
 
 ```swift
 override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 ) -> Bool {
-    // Assign your delegate first, so Reteno can chain to it.
-    UNUserNotificationCenter.current().delegate = self
-
     GeneratedPluginRegistrant.register(with: self)
+    // Only if another SDK requires it. Reteno keeps this delegate downstream.
+    UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
 }
 ```
 
-Do not assign it **after** registration: that assignment replaces the Reteno
-coordinator and detaches Reteno from notification taps. The symptom is a push
-that is delivered and reported as `DELIVERED`, while `CLICKED` never arrives
-and `onRetenoNotificationReceived` never fires — delivery is reported by the
-notification service extension in a separate process, while the tap goes to the
-application delegate instead of Reteno.
+Do not assign it **before** registration: with FlutterFire, that delegate stops
+receiving notification callbacks.
 
-Since `1.11.1` the plugin reclaims delegate ownership after registration (next
-main runloop turn, launch completion, `initialize()`, every foreground) and
-chains the delegate the application left behind, so the assignment order no
-longer breaks push tracking. A delegate that is still not owned by the plugin
-when `Reteno().diagnose()` runs is reported as
-`NOTIFICATION_DELEGATE_OVERRIDDEN`, and repeated takeovers are logged as a
-`[Reteno]` warning in the device console.
+While another object owns the delegate, Reteno does not receive taps: a push is
+reported as `DELIVERED`, but never as `CLICKED`. `Reteno().diagnose()` then
+returns `NOTIFICATION_DELEGATE_OVERRIDDEN`. Each takeover is logged with a
+`[Reteno]` prefix in the device console.
+
+With `firebase_messaging`, FlutterFire decides whether a push is shown while the
+app is open, and by default it shows none. To show pushes in the foreground,
+call this after Firebase initialization (without `firebase_messaging`, Reteno
+shows them by default):
+
+```dart
+await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+  alert: true,
+  badge: true,
+  sound: true,
+);
+```
 
 ### iOS token handling mode
 
@@ -218,7 +225,8 @@ Rules:
 1. Your app must have exactly one app-level `MESSAGING_EVENT` service.
 2. That service should inherit from `RetenoFirebaseMessagingServiceBridge`.
 3. `onNewToken` and `onMessageReceived` must call `super`.
-4. Remove plugin bridge service from manifest merge in the app module.
+4. Remove the plugin bridge service and the `firebase_messaging` service from manifest merge in the app module. The bridge forwards non-Reteno messages to `firebase_messaging`.
+5. Include `Reteno` in the class name: `diagnose()` recognizes the service by it.
 
 Manifest example:
 
@@ -227,9 +235,12 @@ Manifest example:
     <service
         android:name="com.reteno.reteno_plugin.RetenoFirebaseMessagingServiceBridge"
         tools:node="remove" />
+    <service
+        android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
+        tools:node="remove" />
 
     <service
-        android:name=".MyMessagingService"
+        android:name=".MyRetenoMessagingService"
         android:exported="false">
         <intent-filter>
             <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -244,7 +255,7 @@ Service example:
 import com.google.firebase.messaging.RemoteMessage
 import com.reteno.reteno_plugin.RetenoFirebaseMessagingServiceBridge
 
-class MyMessagingService : RetenoFirebaseMessagingServiceBridge() {
+class MyRetenoMessagingService : RetenoFirebaseMessagingServiceBridge() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         // your token logic
@@ -270,10 +281,10 @@ class MyMessagingService : RetenoFirebaseMessagingServiceBridge() {
 | `PUSH_PERMISSION_DENIED` | Notification runtime permission denied |
 | `PUSH_PERMISSION_NOT_DETERMINED` | iOS permission dialog not shown yet |
 | `REMOTE_NOTIFICATIONS_NOT_REGISTERED` | iOS permission granted but APNs registration not completed |
-| `NOTIFICATION_DELEGATE_OVERRIDDEN` | iOS `UNUserNotificationCenter` delegate is not the Reteno coordinator, so notification taps are not reported. Assign the application delegate before `GeneratedPluginRegistrant.register(with:)` |
+| `NOTIFICATION_DELEGATE_OVERRIDDEN` | iOS `UNUserNotificationCenter` delegate is not the Reteno coordinator, so notification taps are not reported. Assign your own delegate after `GeneratedPluginRegistrant.register(with:)`, or not at all |
 | `FCM_MESSAGING_SERVICE_MISSING` | Android has no active `MESSAGING_EVENT` handler |
 | `RETENO_MESSAGING_SERVICE_MISSING` | Android has no Reteno push handler among `MESSAGING_EVENT` services |
-| `FCM_MESSAGING_SERVICE_CONFLICT` | Multiple app-level `MESSAGING_EVENT` services detected on Android |
+| `FCM_MESSAGING_SERVICE_CONFLICT` | Another app-level `MESSAGING_EVENT` service can receive FCM messages instead of Reteno's on Android |
 | `FCM_TOKEN_MISSING` | Android SDK cannot get current FCM token |
 | `FCM_TOKEN_FETCH_FAILED` | Android failed to fetch FCM token from Firebase SDK |
 
@@ -548,6 +559,8 @@ class AnonymousUserAttributes {
 
 The tags for identifying language must be in compliance with [RFC 5646](https://www.rfc-editor.org/rfc/rfc5646.html). The primary language subtag must comply with the [ISO 639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) format. Example: de-AT.
 
+On Android the region is required: a code without it (`de`, `de_AT`) is dropped with a warning in the log, and the other attributes are still saved. A valid `languageCode` also becomes the device language, see [Device language (Android)](#device-language-android).
+
 `TimeZone`
 
 The time zone format must comply with [TZ database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones). Example: `Europe/Kyiv`.
@@ -559,6 +572,18 @@ Max length is 64 characters. Allowed characters are latin letters, digits, `-`, 
 
 **Note**
 In versions before 1.2.2 you can not use [sentry_fltter](https://pub.dev/packages/sentry_flutter) due to sentry iOS versions mismatch. If you want to use sentry_flutter in your application. Please use `flutter_plugin : 1.2.2` and `sentry_flutter: 7.8.0`
+
+### Device language (Android)
+
+The Android SDK detects the device language from the app's configuration: its per-app language (Android 13+ app language settings or `AppCompatDelegate.setApplicationLocales`), otherwise the system language. A locale applied only inside Flutter (`MaterialApp.locale`) is not visible to Android, so if your app has its own language switcher, pass the language as `languageCode` in user attributes.
+
+A `languageCode` set with `setUserAttributes()` or `setAnomymousUserAttributes()` is used as the device language until you return to automatic detection:
+
+```dart
+await Reteno().useDeviceLanguage();
+```
+
+The contact keeps its last `languageCode`. The call does nothing when no `languageCode` was set and has no effect on iOS.
 
 
 ## In-App Messages

@@ -1939,6 +1939,29 @@ class RetenoHostApi {
     }
   }
 
+  Future<void> useDeviceLanguage() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.reteno_plugin.RetenoHostApi.useDeviceLanguage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else {
+      return;
+    }
+  }
+
   Future<void> setPushToken(String token) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.reteno_plugin.RetenoHostApi.setPushToken$pigeonVar_messageChannelSuffix';

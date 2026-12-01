@@ -96,6 +96,19 @@ class Reteno {
     return _platform.setAnonymousUserAttributes(anonymousUserAttributes);
   }
 
+  /// Returns the device language to automatic detection.
+  ///
+  /// On Android a `languageCode` passed to [setUserAttributes] or
+  /// [setAnomymousUserAttributes] also becomes the device language until this
+  /// method is called. Afterwards the device uses the app's language (its
+  /// per-app language), otherwise the system language. The contact keeps its
+  /// last `languageCode`. Does nothing when no `languageCode` was set.
+  ///
+  /// This method has no effect on iOS.
+  Future<void> useDeviceLanguage() {
+    return _platform.useDeviceLanguage();
+  }
+
   /// Manually synchronizes the current push token with Reteno.
   ///
   /// This is primarily intended for custom Firebase Messaging integrations.

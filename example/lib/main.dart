@@ -116,6 +116,16 @@ void main() async {
 
   await Firebase.initializeApp();
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  if (Platform.isIOS) {
+    // On iOS, firebase_messaging decides whether a push is shown while the app
+    // is open, and by default it shows none.
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+  }
 
   final initStopwatch = Stopwatch()..start();
 
@@ -669,7 +679,8 @@ class _MyHomePageState extends State<MyHomePage> {
                                 const SizedBox(height: 8),
                                 FormBuilderTextField(
                                   name: 'language_code',
-                                  decoration: inputDecoration('Language code'),
+                                  decoration:
+                                      inputDecoration('Language code (de-AT)'),
                                 ),
                                 const SizedBox(height: 8),
                                 FormBuilderTextField(
@@ -787,6 +798,26 @@ class _MyHomePageState extends State<MyHomePage> {
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              await _reteno.useDeviceLanguage();
+                              _formKey.currentState?.fields['language_code']
+                                  ?.didChange(null);
+                              _showAlert('Device language is detected again');
+                            },
+                            child: const Text(
+                              'Use device language',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Row(

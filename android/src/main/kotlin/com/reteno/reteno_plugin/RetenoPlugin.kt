@@ -64,6 +64,7 @@ private const val ES_INTERACTION_ID_KEY: String = "es_interaction_id"
 private const val FCM_MESSAGING_EVENT_ACTION: String = "com.google.firebase.MESSAGING_EVENT"
 private const val FIREBASE_BASE_MESSAGING_SERVICE: String = "com.google.firebase.messaging.FirebaseMessagingService"
 private const val RETENO_BRIDGE_MESSAGING_SERVICE: String = "com.reteno.reteno_plugin.RetenoFirebaseMessagingServiceBridge"
+private const val FLUTTER_FIREBASE_MESSAGING_SERVICE: String = "io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
 private const val ISSUE_FCM_TOKEN_MISSING: String = "FCM_TOKEN_MISSING"
 private const val ISSUE_FCM_TOKEN_FETCH_FAILED: String = "FCM_TOKEN_FETCH_FAILED"
 private const val MAX_FCM_SYNC_RETRIES: Int = 5
@@ -504,6 +505,11 @@ class RetenoPlugin : FlutterPlugin, RetenoHostApi, ActivityAware {
         syncCurrentFcmToken()
     }
 
+    override fun useDeviceLanguage() {
+        Log.i(TAG, "useDeviceLanguage")
+        Reteno.instance.useDeviceLanguage()
+    }
+
     override fun setPushToken(token: String) {
         val normalizedToken = token.trim()
         require(normalizedToken.isNotEmpty()) { "Push token must not be empty" }
@@ -547,7 +553,7 @@ class RetenoPlugin : FlutterPlugin, RetenoHostApi, ActivityAware {
         }
 
         val fcmServices = getMessagingEventHandlers().filter {
-            it != FIREBASE_BASE_MESSAGING_SERVICE
+            it.name != FIREBASE_BASE_MESSAGING_SERVICE
         }
         val isRetenoBridgeDeclared = isServiceDeclared(RETENO_BRIDGE_MESSAGING_SERVICE)
         if (fcmServices.isEmpty()) {
@@ -555,11 +561,10 @@ class RetenoPlugin : FlutterPlugin, RetenoHostApi, ActivityAware {
                 issues.add("FCM_MESSAGING_SERVICE_MISSING")
             }
         } else {
-            val hasRetenoService = fcmServices.any { it.contains("reteno", ignoreCase = true) }
-            if (!hasRetenoService) {
+            if (fcmServices.none { it.isReteno }) {
                 issues.add("RETENO_MESSAGING_SERVICE_MISSING")
             }
-            if (fcmServices.size > 1) {
+            if (hasMessagingServiceConflict(fcmServices)) {
                 issues.add("FCM_MESSAGING_SERVICE_CONFLICT")
             }
         }
@@ -637,7 +642,11 @@ class RetenoPlugin : FlutterPlugin, RetenoHostApi, ActivityAware {
             }
     }
 
-    private fun getMessagingEventHandlers(): List<String> {
+    private data class MessagingService(val name: String, val priority: Int) {
+        val isReteno: Boolean get() = name.contains("reteno", ignoreCase = true)
+    }
+
+    private fun getMessagingEventHandlers(): List<MessagingService> {
         val intent = Intent(FCM_MESSAGING_EVENT_ACTION).setPackage(applicationContext.packageName)
         val resolvedServices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             applicationContext.packageManager.queryIntentServices(
@@ -648,7 +657,25 @@ class RetenoPlugin : FlutterPlugin, RetenoHostApi, ActivityAware {
             @Suppress("DEPRECATION")
             applicationContext.packageManager.queryIntentServices(intent, 0)
         }
-        return resolvedServices.mapNotNull { it.serviceInfo?.name }
+        return resolvedServices.mapNotNull { info ->
+            info.serviceInfo?.name?.let { MessagingService(it, info.priority) }
+        }
+    }
+
+    /**
+     * FCM starts the highest-priority `MESSAGING_EVENT` service, so that service must be
+     * the only one at its priority and belong to Reteno. A lower-priority firebase_messaging
+     * service is expected: the Reteno bridge forwards non-Reteno messages to it. Any other
+     * service never receives messages.
+     */
+    private fun hasMessagingServiceConflict(services: List<MessagingService>): Boolean {
+        if (services.size < 2) return false
+        val topPriority = services.maxOf { it.priority }
+        val receivers = services.filter { it.priority == topPriority }
+        if (receivers.size > 1 || !receivers.single().isReteno) return true
+        return services.any {
+            it.priority < topPriority && it.name != FLUTTER_FIREBASE_MESSAGING_SERVICE
+        }
     }
 
     override fun requestPushPermission(

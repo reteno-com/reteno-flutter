@@ -64,16 +64,15 @@ public class RetenoPlugin: NSObject, FlutterPlugin, RetenoHostApi, UIApplication
             return
         }
 
-        // A foreign delegate before the first install was assigned ahead of
-        // plugin registration, which is the supported order. Only a takeover
-        // afterwards is a misconfiguration.
+        // FlutterFire replaces the delegate at every launch, and the app may
+        // assign its own after registration. Take it back and keep the
+        // replacing delegate downstream.
         if didInstallNotificationCenterDelegate,
            !RetenoNotificationCenterDelegate.isInstalled() {
             NSLog(
                 "[Reteno] UNUserNotificationCenter.current().delegate was replaced after "
-                + "plugin registration; Reteno reclaimed it and kept the application "
-                + "delegate downstream. Assign it before "
-                + "GeneratedPluginRegistrant.register(with:), or not at all."
+                + "plugin registration; Reteno reclaimed it and kept the replacing "
+                + "delegate downstream."
             )
         }
         notificationCenterDelegate = RetenoNotificationCenterDelegate.install()
@@ -218,40 +217,25 @@ public class RetenoPlugin: NSObject, FlutterPlugin, RetenoHostApi, UIApplication
         Reteno.delayedStart()
         Reteno.userNotificationService.didReceiveNotificationResponseHandler = { response in
             let userInfo = response.notification.request.content.userInfo
-            if userInfo.keys.contains("es_interaction_id") == false{
+            guard let interactionId = RetenoPushPayload.interactionId(
+                userInfo[RetenoPushPayload.interactionIdKey]
+            ) else {
                 return
             }
-            let openId = userInfo["es_interaction_id"]
-            if(openId != nil && (openId as! String) != _initialNotification?["es_interaction_id"] as? String){
-                var convertedUserInfo = [String: Any?]()
-
-                for (key, value) in userInfo {
-                    if let stringKey = key.base as? String {
-                        convertedUserInfo[stringKey] = value
-                    } else {
-                        fatalError("Key is not a String")
-                    }
-                }
-
-                instance.emitFlutterEvent { flutterApi in
-                    flutterApi.onNotificationClicked(payload: convertedUserInfo) { _ in }
-                }
+            // The tap that launched the app is returned by getInitialNotification().
+            let initialInteractionId = RetenoPushPayload.interactionId(
+                _initialNotification?[RetenoPushPayload.interactionIdKey]
+            )
+            guard interactionId != initialInteractionId else {
+                return
+            }
+            let payload = RetenoPushPayload.flutterPayload(from: userInfo)
+            instance.emitFlutterEvent { flutterApi in
+                flutterApi.onNotificationClicked(payload: payload) { _ in }
             }
         }
-        
-        //
-        
-        Reteno.userNotificationService.notificationActionHandler = { userInfo, action in
-            var convertedUserInfo = [String: Any?]()
-            
-            for (key, value) in userInfo {
-                if let stringKey = key.base as? String {
-                    convertedUserInfo[stringKey] = value
-                } else {
-                    fatalError("Key is not a String")
-                }
-            }
-            
+
+        Reteno.userNotificationService.notificationActionHandler = { _, action in
             instance.emitFlutterEvent { flutterApi in
                 flutterApi.onNotificationActionHandler(action: action.toNativeUserNotificationAction()) {_ in }
             }
@@ -266,18 +250,10 @@ public class RetenoPlugin: NSObject, FlutterPlugin, RetenoHostApi, UIApplication
                 presentationOptions = [.badge, .sound, .alert]
             }
             let userInfo = notification.request.content.userInfo
-            if userInfo.keys.contains("es_interaction_id") {
-                var convertedUserInfo = [String: Any?]()
-
-                for (key, value) in userInfo {
-                    if let stringKey = key.base as? String {
-                        convertedUserInfo[stringKey] = value
-                    } else {
-                        fatalError("Key is not a String")
-                    }
-                }
+            if userInfo.keys.contains(RetenoPushPayload.interactionIdKey) {
+                let payload = RetenoPushPayload.flutterPayload(from: userInfo)
                 instance.emitFlutterEvent { flutterApi in
-                    flutterApi.onNotificationReceived(payload: convertedUserInfo) {_ in}
+                    flutterApi.onNotificationReceived(payload: payload) {_ in}
                 }
             }
 
@@ -447,6 +423,11 @@ public class RetenoPlugin: NSObject, FlutterPlugin, RetenoHostApi, UIApplication
         )
     }
 
+    func useDeviceLanguage() throws {
+        // Android-only: the iOS SDK has no counterpart. Kept as a no-op to
+        // preserve a platform-consistent Flutter API.
+    }
+
     func setPushToken(token: String) throws {
         let normalizedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedToken.isEmpty else {
@@ -478,11 +459,9 @@ public class RetenoPlugin: NSObject, FlutterPlugin, RetenoHostApi, UIApplication
     }
 
     func logEvent(event: NativeCustomEvent) throws {
-        let dateFormatter = ISO8601DateFormatter();
-
         Reteno.logEvent(
             eventTypeKey: event.eventTypeKey,
-            date: dateFormatter.date(from: event.dateOccurred) ?? Date(),
+            date: RetenoDateParser.date(from: event.dateOccurred) ?? Date(),
             parameters: event.parameters.map({ p in
                 Event.Parameter(name: p!.name, value: p?.value ?? "")
             }),
@@ -932,9 +911,8 @@ extension AppInboxMessage {
 
 extension NativeRecomEvents {
     func toRecomEventContainer() -> RecomEventContainer {
-        let dateFormatter = ISO8601DateFormatter();
-        let impressions = self.events.compactMap { $0.flatMap { $0.eventType == .impression ? RecomEvent(date: dateFormatter.date(from: $0.dateOccurred) ?? Date(), productId: $0.productId) : nil } }
-        let clicks = self.events.compactMap { $0.flatMap { $0.eventType == .click ? RecomEvent(date: dateFormatter.date(from: $0.dateOccurred) ?? Date(), productId: $0.productId) : nil } }
+        let impressions = self.events.compactMap { $0.flatMap { $0.eventType == .impression ? RecomEvent(date: RetenoDateParser.date(from: $0.dateOccurred) ?? Date(), productId: $0.productId) : nil } }
+        let clicks = self.events.compactMap { $0.flatMap { $0.eventType == .click ? RecomEvent(date: RetenoDateParser.date(from: $0.dateOccurred) ?? Date(), productId: $0.productId) : nil } }
         return RecomEventContainer(recomVariantId: self.recomVariantId, impressions: impressions, clicks: clicks)
     }
 }
@@ -966,8 +944,6 @@ extension Dictionary where Key == Optional<String>, Value == Optional<[String]> 
 extension NativeEcommerceOrder {
     
     func toEcommerceOrder() -> Ecommerce.Order {
-        let dateFormatter = ISO8601DateFormatter();
-
          let orderStatus = Ecommerce.Order.Status(rawValue: self.status)!
         
         var convertedItems: [Ecommerce.Order.Item]? = nil
@@ -1001,7 +977,7 @@ extension NativeEcommerceOrder {
             externalOrderId: self.externalOrderId,
             totalCost: Float(self.totalCost),
             status: orderStatus,
-            date: dateFormatter.date(from: date) ?? Date(),
+            date: RetenoDateParser.date(from: date) ?? Date(),
             cartId: self.cartId,
             email: self.email,
             phone: self.phone,

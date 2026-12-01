@@ -12,6 +12,13 @@ class AnonymousUserAttributes {
   });
   final String? firstName;
   final String? lastName;
+
+  /// Language in RFC 5646 format with an ISO 639-1 language and a region,
+  /// e.g. `de-AT`.
+  ///
+  /// On Android a code without a region (`de`, `de_AT`) is dropped with a
+  /// warning and the other attributes are still saved. A valid code also
+  /// becomes the device language until `Reteno().useDeviceLanguage()`.
   final String? languageCode;
   final String? marketId;
   final String? timeZone;

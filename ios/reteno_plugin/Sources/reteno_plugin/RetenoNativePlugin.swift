@@ -1423,6 +1423,7 @@ protocol RetenoHostApi {
   func initWith(accessKey: String, lifecycleTrackingOptions: NativeLifecycleTrackingOptions?, isPausedInAppMessages: Bool, useCustomDeviceIdProvider: Bool, customDeviceIdValue: String?, isDebug: Bool, deviceTokenHandlingMode: NativeDeviceTokenHandlingMode, defaultNotificationChannelConfig: NativeDefaultNotificationChannelConfig?) throws
   func setUserAttributes(externalUserId: String, user: NativeRetenoUser?) throws
   func setAnonymousUserAttributes(anonymousUserAttributes: NativeAnonymousUserAttributes) throws
+  func useDeviceLanguage() throws
   func setPushToken(token: String) throws
   func setNotificationGroupingRule(rule: NativeNotificationGroupingRule?) throws
   func logEvent(event: NativeCustomEvent) throws
@@ -1509,6 +1510,19 @@ class RetenoHostApiSetup {
       }
     } else {
       setAnonymousUserAttributesChannel.setMessageHandler(nil)
+    }
+    let useDeviceLanguageChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.reteno_plugin.RetenoHostApi.useDeviceLanguage\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      useDeviceLanguageChannel.setMessageHandler { _, reply in
+        do {
+          try api.useDeviceLanguage()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      useDeviceLanguageChannel.setMessageHandler(nil)
     }
     let setPushTokenChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.reteno_plugin.RetenoHostApi.setPushToken\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

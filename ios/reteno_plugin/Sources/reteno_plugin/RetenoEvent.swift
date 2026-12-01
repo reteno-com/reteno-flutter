@@ -37,8 +37,7 @@ public struct RetenoEventPayload: Codable {
     init(eventName: String, stringDate: String, parameters: [NativeCustomEventParameter], forcePush: Bool?) {
         self.eventName = eventName;
 
-        let dateFormatter = ISO8601DateFormatter();
-        self.date = dateFormatter.date(from: stringDate) ?? Date();
+        self.date = RetenoDateParser.date(from: stringDate) ?? Date();
 
         self.forcePush = forcePush == nil ? false : forcePush!;
         

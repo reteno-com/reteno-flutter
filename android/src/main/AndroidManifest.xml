@@ -12,7 +12,10 @@
         <service
             android:name="com.reteno.reteno_plugin.RetenoFirebaseMessagingServiceBridge"
             android:exported="false">
-            <intent-filter>
+            <!-- FCM starts the highest-priority service. This outranks the
+                 firebase_messaging service when the removal above is rejected
+                 because its manifest has a higher merge priority. -->
+            <intent-filter android:priority="1">
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>

@@ -38,6 +38,10 @@ abstract class RetenoPluginPlatform {
         'setAnonymousUserAttributes() has not been implemented.');
   }
 
+  Future<void> useDeviceLanguage() {
+    throw UnimplementedError('useDeviceLanguage() has not been implemented.');
+  }
+
   Future<void> setPushToken(String token) {
     throw UnimplementedError('setPushToken() has not been implemented.');
   }

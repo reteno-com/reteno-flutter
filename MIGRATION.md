@@ -84,10 +84,11 @@ before rollout.
 
 ### Migrating to 1.11.1
 
-The plugin owns `UNUserNotificationCenter.current().delegate` and chains to the
-delegate installed before it. Assign an application delegate before
-`GeneratedPluginRegistrant.register(with:)`, or do not assign one at all.
-`Reteno().diagnose()` returns `NOTIFICATION_DELEGATE_OVERRIDDEN` while that
+The plugin owns `UNUserNotificationCenter.current().delegate` and keeps a
+delegate that replaces it downstream. Do not assign an application delegate,
+or assign it after `GeneratedPluginRegistrant.register(with:)`: assigned before,
+it stops receiving callbacks when FlutterFire is used.
+`Reteno().diagnose()` returns `NOTIFICATION_DELEGATE_OVERRIDDEN` while the
 delegate belongs to anyone else.
 
 ### Migrating to 1.13.0

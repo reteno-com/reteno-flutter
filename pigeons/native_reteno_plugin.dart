@@ -27,6 +27,7 @@ abstract class RetenoHostApi {
   void setUserAttributes(String externalUserId, NativeRetenoUser? user);
   void setAnonymousUserAttributes(
       NativeAnonymousUserAttributes anonymousUserAttributes);
+  void useDeviceLanguage();
   void setPushToken(String token);
   void setNotificationGroupingRule(NativeNotificationGroupingRule? rule);
   void logEvent(NativeCustomEvent event);

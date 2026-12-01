@@ -210,6 +210,14 @@ void main() {
       verify(() => mockApi.setAnonymousUserAttributes(any())).called(1);
     });
 
+    test('useDeviceLanguage should call useDeviceLanguage on api', () async {
+      when(() => mockApi.useDeviceLanguage()).thenAnswer((_) async {});
+
+      await pigeonChannel.useDeviceLanguage();
+
+      verify(() => mockApi.useDeviceLanguage()).called(1);
+    });
+
     test('setPushToken trims and forwards token to api', () async {
       when(() => mockApi.setPushToken('fcm-token')).thenAnswer((_) async {});
 

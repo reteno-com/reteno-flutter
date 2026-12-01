@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:reteno_plugin/reteno.dart';
+import 'package:reteno_plugin_example/widgets/past_date_switch.dart';
 
 class EcommerceEventsPage extends StatelessWidget {
   const EcommerceEventsPage({super.key});
@@ -10,6 +11,8 @@ class EcommerceEventsPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Ecommerce Events'),
       ),
+      bottomNavigationBar:
+          const PastDateSwitch(title: "Send orders with yesterday's date"),
       body: SingleChildScrollView(
         child: Wrap(
           spacing: 4,
@@ -112,7 +115,7 @@ class EcommerceEventsPage extends StatelessWidget {
                       externalOrderId: 'external_order_id',
                       totalCost: 10.0,
                       status: RetenoEcommerceOrderStatus.initialized,
-                      date: DateTime.now().toIso8601String(),
+                      date: eventDate().toIso8601String(),
                       cartId: 'cart_id',
                       email: 'email',
                       phone: 'phone',
@@ -160,7 +163,7 @@ class EcommerceEventsPage extends StatelessWidget {
                       externalOrderId: 'external_order_id',
                       totalCost: 10.0,
                       status: RetenoEcommerceOrderStatus.inProgress,
-                      date: DateTime.now().toIso8601String(),
+                      date: eventDate().toIso8601String(),
                       cartId: 'cart_id',
                       email: 'email',
                       phone: 'phone',

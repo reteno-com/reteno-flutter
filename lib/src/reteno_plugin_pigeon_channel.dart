@@ -151,6 +151,11 @@ class RetenoPigeonChannel extends RetenoPluginPlatform {
   }
 
   @override
+  Future<void> useDeviceLanguage() {
+    return _api.useDeviceLanguage();
+  }
+
+  @override
   Future<void> setPushToken(String token) async {
     final normalizedToken = token.trim();
     if (normalizedToken.isEmpty) {

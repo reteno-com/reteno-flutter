@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:reteno_plugin/reteno.dart';
 import 'package:reteno_plugin_example/event_parameter_form.dart';
+import 'package:reteno_plugin_example/widgets/past_date_switch.dart';
 
 class EventsPage extends StatefulWidget {
   const EventsPage({super.key});
@@ -53,6 +54,7 @@ class _EventsPageState extends State<EventsPage> {
           ),
         ],
       ),
+      bottomNavigationBar: const PastDateSwitch(),
       body: SafeArea(
         child: Column(
           children: [
@@ -146,7 +148,7 @@ class _EventsPageState extends State<EventsPage> {
                     return;
                   }
 
-                  final dateOccured = DateTime.now();
+                  final dateOccured = eventDate();
                   final event = RetenoCustomEvent(
                     eventTypeKey: eventTypeName,
                     dateOccurred: dateOccured,

@@ -1,3 +1,14 @@
+## 1.14.0
+* Bump native SDKs: Android `2.12.1`.
+* Add `useDeviceLanguage()` to return the device language to automatic detection (Android only).
+* Android: `languageCode` also sets the device language and must include a region (`de-AT`), otherwise it is dropped.
+* Android: the detected device language now follows the app's per-app language.
+* Android: fix a crash on scheduled background jobs in apps with a custom `Application` class (since 1.13.0).
+* Android: opening the app from a push shows its splash screen (Android 12+).
+* Android: fix reading gzip-encoded API responses.
+* iOS: fix event and ecommerce order dates being replaced with the current time.
+* iOS: fix possible crashes on push notifications with an unexpected payload.
+
 ## 1.13.0
 * Bump native SDKs: iOS `2.7.7`, Android `2.11.0`.
 * iOS: minimum deployment target is now `15.0`.

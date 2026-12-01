@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:reteno_plugin/reteno.dart';
+import 'package:reteno_plugin_example/widgets/past_date_switch.dart';
 
 class RecommendationPage extends StatefulWidget {
   const RecommendationPage({super.key});
@@ -74,6 +75,8 @@ class _RecommendationPageState extends State<RecommendationPage> {
           ),
         ],
       ),
+      bottomNavigationBar:
+          const PastDateSwitch(title: "Send clicks with yesterday's date"),
       body: SafeArea(
         child: FutureBuilder(
           future: future,
@@ -108,7 +111,7 @@ class _RecommendationPageState extends State<RecommendationPage> {
                             events: [
                               RetenoRecomEvent(
                                 productId: recommendation.productId,
-                                dateOccurred: DateTime.now(),
+                                dateOccurred: eventDate(),
                                 eventType: RetenoRecomEventType.click,
                               ),
                             ],
